@@ -4,5 +4,7 @@
 /public/build/
 /storage/cache/*
 /storage/logs/*
+/storage/sessions/*
 !/storage/cache/.gitkeep
 !/storage/logs/.gitkeep
+!/storage/sessions/.gitkeep
