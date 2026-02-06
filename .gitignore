@@ -1,0 +1,8 @@
+.env
+/vendor/
+/node_modules/
+/public/build/
+/storage/cache/*
+/storage/logs/*
+!/storage/cache/.gitkeep
+!/storage/logs/.gitkeep
