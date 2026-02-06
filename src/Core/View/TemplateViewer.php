@@ -12,9 +12,16 @@ final class TemplateViewer implements ViewerInterface
     private array $stacks = [];
     private array $pushStack = [];
     private ?string $extends = null;
+    /** @var array<string, string> */
+    private array $namespaces = [];
 
     public function __construct(private string $basePath, private string $cachePath)
     {
+    }
+
+    public function addNamespace(string $namespace, string $path): void
+    {
+        $this->namespaces[$namespace] = rtrim($path, '/');
     }
 
     public function render(string $template, array $data = []): string
@@ -142,6 +149,14 @@ final class TemplateViewer implements ViewerInterface
 
     private function resolvePath(string $template, bool $throwOnMissing = true): string
     {
+        $basePath = $this->basePath;
+        if (str_contains($template, '::')) {
+            [$namespace, $template] = explode('::', $template, 2);
+            if (isset($this->namespaces[$namespace])) {
+                $basePath = $this->namespaces[$namespace];
+            }
+        }
+
         $template = ltrim($template, '/');
         $template = str_replace('.', '/', $template);
 
@@ -155,7 +170,7 @@ final class TemplateViewer implements ViewerInterface
         }
 
         foreach ($candidates as $candidate) {
-            $path = rtrim($this->basePath, '/') . '/' . $candidate;
+            $path = rtrim($basePath, '/') . '/' . $candidate;
             if (is_file($path)) {
                 return $path;
             }
@@ -192,6 +207,7 @@ final class TemplateViewer implements ViewerInterface
         $contents = $this->compileSections($contents);
         $contents = $this->compileStacks($contents);
         $contents = $this->compileIncludes($contents);
+        $contents = $this->compileDirectives($contents);
         $contents = $this->compileControlStructures($contents);
         $contents = $this->compilePhpBlocks($contents);
         $contents = $this->compileEchos($contents);
@@ -321,6 +337,13 @@ final class TemplateViewer implements ViewerInterface
             $contents
         ) ?? $contents;
 
+        return $contents;
+    }
+
+    private function compileDirectives(string $contents): string
+    {
+        $contents = preg_replace('/@csrf\\b/', '<?= csrf_field() ?>', $contents) ?? $contents;
+        $contents = preg_replace('/@method\\(\\s*[\\\'\"](.+?)[\\\'\"]\\s*\\)/', '<?= method_field(\'$1\') ?>', $contents) ?? $contents;
         return $contents;
     }
 

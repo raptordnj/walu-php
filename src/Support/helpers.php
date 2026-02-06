@@ -4,11 +4,25 @@ declare(strict_types=1);
 
 use Walu\Core\App;
 use Walu\Core\Config;
+use Walu\Core\Crypt\Encrypter;
 use Walu\Core\Env;
+use Walu\Core\Events\EventDispatcher;
+use Walu\Core\Filesystem\FileManager;
+use Walu\Core\Filesystem\FilesystemManager;
+use Walu\Core\Hash\Hasher;
+use Walu\Core\Logger;
 use Walu\Core\Response;
+use Walu\Core\Queue\QueueManager;
+use Walu\Core\Translation\Translator;
+use Walu\Core\Url\UrlGenerator;
 use Walu\Support\FakerManager;
 use Walu\Core\Auth\AuthManager;
+use Walu\Core\Auth\Gate;
+use Walu\Core\Auth\Sentinel;
+use Walu\Core\Http\HttpClient as HttpClientManager;
 use Walu\Core\Session\SessionManager;
+use Walu\Core\Validation\MessageBag;
+use Walu\Core\Validation\ValidationFactory;
 
 if (! function_exists('e')) {
     function e(mixed $value): string
@@ -67,6 +81,14 @@ if (! function_exists('redirect')) {
     }
 }
 
+if (! function_exists('back')) {
+    function back(int $status = 302): Response
+    {
+        $url = $_SERVER['HTTP_REFERER'] ?? '/';
+        return Response::redirect($url, $status);
+    }
+}
+
 if (! function_exists('cache')) {
     function cache(?string $key = null, mixed $default = null): mixed
     {
@@ -95,6 +117,20 @@ if (! function_exists('auth')) {
     function auth(): AuthManager
     {
         return App::getInstance()->container()->make(AuthManager::class);
+    }
+}
+
+if (! function_exists('sentinel')) {
+    function sentinel(): Sentinel
+    {
+        return App::getInstance()->container()->make(Sentinel::class);
+    }
+}
+
+if (! function_exists('http')) {
+    function http(): HttpClientManager
+    {
+        return App::getInstance()->container()->make(HttpClientManager::class);
     }
 }
 
@@ -204,6 +240,13 @@ if (! function_exists('resource_path')) {
     }
 }
 
+if (! function_exists('lang_path')) {
+    function lang_path(string $path = ''): string
+    {
+        return resource_path('lang' . ($path !== '' ? '/' . ltrim($path, '/') : ''));
+    }
+}
+
 if (! function_exists('public_path')) {
     function public_path(string $path = ''): string
     {
@@ -281,8 +324,18 @@ if (! function_exists('vite')) {
             return implode("\n", $tags);
         }
 
-        $manifestPath = BASE_PATH . '/public/build/manifest.json';
-        if (! is_file($manifestPath)) {
+        $manifestCandidates = [
+            BASE_PATH . '/public/build/manifest.json',
+            BASE_PATH . '/public/build/.vite/manifest.json',
+        ];
+        $manifestPath = null;
+        foreach ($manifestCandidates as $candidate) {
+            if (is_file($candidate)) {
+                $manifestPath = $candidate;
+                break;
+            }
+        }
+        if ($manifestPath === null) {
             return '<link rel="stylesheet" href="/assets/app.css">';
         }
 
@@ -340,5 +393,459 @@ if (! function_exists('vite')) {
         }
 
         return implode("\n", $tags);
+    }
+}
+
+if (! function_exists('resolve')) {
+    function resolve(string $abstract, array $parameters = []): mixed
+    {
+        return app()->make($abstract, $parameters);
+    }
+}
+
+if (! function_exists('request')) {
+    function request(?string $key = null, mixed $default = null): mixed
+    {
+        try {
+            $req = app(\Walu\Core\Request::class);
+        } catch (\Throwable) {
+            $req = \Walu\Core\Request::capture();
+        }
+        if ($key === null) {
+            return $req;
+        }
+        return $req->input($key, $default);
+    }
+}
+
+if (! function_exists('logger')) {
+    function logger(?string $message = null, array $context = []): Logger
+    {
+        /** @var Logger $logger */
+        $logger = app(Logger::class);
+        if ($message !== null) {
+            $logger->info($message, $context);
+        }
+        return $logger;
+    }
+}
+
+if (! function_exists('event')) {
+    function event(mixed $event, array $payload = [], bool $halt = false): mixed
+    {
+        /** @var EventDispatcher $dispatcher */
+        $dispatcher = app(EventDispatcher::class);
+        return $dispatcher->dispatch($event, $payload, $halt);
+    }
+}
+
+if (! function_exists('dispatch')) {
+    function dispatch(mixed $job): mixed
+    {
+        $bus = app(\Walu\Core\Bus\Dispatcher::class);
+        return $bus->dispatch($job);
+    }
+}
+
+if (! function_exists('abort')) {
+    function abort(int $code, string $message = 'HTTP Error'): never
+    {
+        throw new \Walu\Core\Exceptions\HttpException($message, $code);
+    }
+}
+
+if (! function_exists('abort_if')) {
+    function abort_if(bool $condition, int $code, string $message = 'HTTP Error'): void
+    {
+        if ($condition) {
+            abort($code, $message);
+        }
+    }
+}
+
+if (! function_exists('abort_unless')) {
+    function abort_unless(bool $condition, int $code, string $message = 'HTTP Error'): void
+    {
+        if (! $condition) {
+            abort($code, $message);
+        }
+    }
+}
+
+if (! function_exists('blank')) {
+    function blank(mixed $value): bool
+    {
+        if ($value === null) {
+            return true;
+        }
+        if (is_string($value)) {
+            return trim($value) === '';
+        }
+        if (is_array($value)) {
+            return $value === [];
+        }
+        return false;
+    }
+}
+
+if (! function_exists('filled')) {
+    function filled(mixed $value): bool
+    {
+        return ! blank($value);
+    }
+}
+
+if (! function_exists('class_basename')) {
+    function class_basename(object|string $class): string
+    {
+        $class = is_object($class) ? $class::class : $class;
+        return basename(str_replace('\\', '/', $class));
+    }
+}
+
+if (! function_exists('data_set')) {
+    function data_set(array|object &$target, string|int|null $key, mixed $value, bool $overwrite = true): mixed
+    {
+        if ($key === null) {
+            $target = $value;
+            return $target;
+        }
+
+        $segments = explode('.', (string) $key);
+        $current = &$target;
+
+        foreach ($segments as $segment) {
+            if (is_array($current)) {
+                if (! array_key_exists($segment, $current)) {
+                    $current[$segment] = [];
+                }
+                $current = &$current[$segment];
+                continue;
+            }
+
+            if (is_object($current)) {
+                if (! isset($current->{$segment})) {
+                    $current->{$segment} = [];
+                }
+                $current = &$current->{$segment};
+            }
+        }
+
+        if ($overwrite || $current === [] || $current === null) {
+            $current = $value;
+        }
+
+        return $target;
+    }
+}
+
+if (! function_exists('data_fill')) {
+    function data_fill(array|object &$target, string|int|null $key, mixed $value): mixed
+    {
+        return data_set($target, $key, $value, false);
+    }
+}
+
+if (! function_exists('data_forget')) {
+    function data_forget(array|object &$target, string|int|null $key): void
+    {
+        if ($key === null) {
+            return;
+        }
+
+        $segments = explode('.', (string) $key);
+        $last = end($segments);
+        $current = &$target;
+
+        foreach ($segments as $segment) {
+            if (is_array($current)) {
+                if (! array_key_exists($segment, $current)) {
+                    return;
+                }
+                if ($segment === $last) {
+                    unset($current[$segment]);
+                    return;
+                }
+                $current = &$current[$segment];
+                continue;
+            }
+
+            if (is_object($current)) {
+                if (! isset($current->{$segment})) {
+                    return;
+                }
+                if ($segment === $last) {
+                    unset($current->{$segment});
+                    return;
+                }
+                $current = &$current->{$segment};
+            }
+        }
+    }
+}
+
+if (! function_exists('tap')) {
+    function tap(mixed $value, ?callable $callback = null): mixed
+    {
+        if ($callback) {
+            $callback($value);
+        }
+        return $value;
+    }
+}
+
+if (! function_exists('retry')) {
+    function retry(int $times, callable $callback, int $sleepMilliseconds = 0, ?callable $when = null): mixed
+    {
+        beginning:
+        try {
+            return $callback();
+        } catch (\Throwable $e) {
+            $times--;
+            if ($times <= 0 || ($when && ! $when($e))) {
+                throw $e;
+            }
+            if ($sleepMilliseconds > 0) {
+                usleep($sleepMilliseconds * 1000);
+            }
+            goto beginning;
+        }
+    }
+}
+
+if (! function_exists('throw_if')) {
+    function throw_if(bool $condition, \Throwable|string $exception = 'Exception', mixed ...$parameters): void
+    {
+        if (! $condition) {
+            return;
+        }
+
+        if ($exception instanceof \Throwable) {
+            throw $exception;
+        }
+
+        throw new $exception(...$parameters);
+    }
+}
+
+if (! function_exists('throw_unless')) {
+    function throw_unless(bool $condition, \Throwable|string $exception = 'Exception', mixed ...$parameters): void
+    {
+        if ($condition) {
+            return;
+        }
+
+        if ($exception instanceof \Throwable) {
+            throw $exception;
+        }
+
+        throw new $exception(...$parameters);
+    }
+}
+
+if (! function_exists('optional')) {
+    function optional(mixed $value, ?callable $callback = null): mixed
+    {
+        if (class_exists(\Illuminate\Support\Optional::class)) {
+            $optional = new \Illuminate\Support\Optional($value);
+        } else {
+            $optional = new \Walu\Support\Optional($value);
+        }
+        if ($callback) {
+            return $callback($optional);
+        }
+        return $optional;
+    }
+}
+
+if (! function_exists('now')) {
+    function now(?\DateTimeZone $tz = null): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('now', $tz);
+    }
+}
+
+if (! function_exists('today')) {
+    function today(?\DateTimeZone $tz = null): \DateTimeImmutable
+    {
+        return (new \DateTimeImmutable('now', $tz))->setTime(0, 0, 0);
+    }
+}
+
+if (! function_exists('url')) {
+    function url(string $path = '/', bool $secure = false): string
+    {
+        /** @var UrlGenerator $generator */
+        $generator = app(UrlGenerator::class);
+        return $generator->to($path, $secure);
+    }
+}
+
+if (! function_exists('route')) {
+    function route(string $name, array $parameters = [], bool $absolute = true): string
+    {
+        /** @var UrlGenerator $generator */
+        $generator = app(UrlGenerator::class);
+        return $generator->route($name, $parameters, $absolute);
+    }
+}
+
+if (! function_exists('asset')) {
+    function asset(string $path, bool $secure = false): string
+    {
+        /** @var UrlGenerator $generator */
+        $generator = app(UrlGenerator::class);
+        return $generator->asset($path, $secure);
+    }
+}
+
+if (! function_exists('secure_asset')) {
+    function secure_asset(string $path): string
+    {
+        return asset($path, true);
+    }
+}
+
+if (! function_exists('secure_url')) {
+    function secure_url(string $path): string
+    {
+        return url($path, true);
+    }
+}
+
+if (! function_exists('old')) {
+    function old(?string $key = null, mixed $default = null): mixed
+    {
+        $data = session()->get('_old_input', []);
+        if ($key === null) {
+            return $data;
+        }
+        return $data[$key] ?? $default;
+    }
+}
+
+if (! function_exists('errors')) {
+    function errors(): MessageBag
+    {
+        $data = session()->get('_errors', []);
+        return new MessageBag(is_array($data) ? $data : []);
+    }
+}
+
+if (! function_exists('csrf_token')) {
+    function csrf_token(): string
+    {
+        $token = session()->get('_csrf_token');
+        if (! is_string($token) || $token === '') {
+            $token = bin2hex(random_bytes(16));
+            session()->put('_csrf_token', $token);
+        }
+        return $token;
+    }
+}
+
+if (! function_exists('csrf_field')) {
+    function csrf_field(): string
+    {
+        return '<input type="hidden" name="_token" value="' . csrf_token() . '">';
+    }
+}
+
+if (! function_exists('method_field')) {
+    function method_field(string $method): string
+    {
+        return '<input type="hidden" name="_method" value="' . strtoupper($method) . '">';
+    }
+}
+
+if (! function_exists('bcrypt')) {
+    function bcrypt(#[\SensitiveParameter] string $value, array $options = []): string
+    {
+        /** @var Hasher $hasher */
+        $hasher = app(Hasher::class);
+        return $hasher->make($value, $options);
+    }
+}
+
+if (! function_exists('validator')) {
+    function validator(array $data = [], array $rules = [], array $messages = [], array $attributes = []): \Walu\Core\Validation\Validator
+    {
+        /** @var ValidationFactory $factory */
+        $factory = app(ValidationFactory::class);
+        return $factory->make($data, $rules, $messages, $attributes);
+    }
+}
+
+if (! function_exists('storage')) {
+    function storage(?string $disk = null): FilesystemManager|\Illuminate\Contracts\Filesystem\Filesystem
+    {
+        /** @var FilesystemManager $manager */
+        $manager = app(FilesystemManager::class);
+        return $disk ? $manager->disk($disk) : $manager;
+    }
+}
+
+if (! function_exists('file_manager')) {
+    function file_manager(): FileManager
+    {
+        return app(FileManager::class);
+    }
+}
+
+if (! function_exists('trans')) {
+    function trans(string $key, array $replace = [], ?string $locale = null): mixed
+    {
+        /** @var Translator $translator */
+        $translator = app(Translator::class);
+        return $translator->get($key, $replace, $locale);
+    }
+}
+
+if (! function_exists('__')) {
+    function __(string $key, array $replace = [], ?string $locale = null): mixed
+    {
+        return trans($key, $replace, $locale);
+    }
+}
+
+if (! function_exists('trans_choice')) {
+    function trans_choice(string $key, int|float $number, array $replace = [], ?string $locale = null): string
+    {
+        /** @var Translator $translator */
+        $translator = app(Translator::class);
+        return $translator->choice($key, $number, $replace, $locale);
+    }
+}
+
+if (! function_exists('gate')) {
+    function gate(): Gate
+    {
+        return app(Gate::class);
+    }
+}
+
+if (! function_exists('encrypt')) {
+    function encrypt(#[\SensitiveParameter] mixed $value): string
+    {
+        /** @var Encrypter $encrypter */
+        $encrypter = app(Encrypter::class);
+        return $encrypter->encrypt($value, true);
+    }
+}
+
+if (! function_exists('decrypt')) {
+    function decrypt(string $payload): mixed
+    {
+        /** @var Encrypter $encrypter */
+        $encrypter = app(Encrypter::class);
+        return $encrypter->decrypt($payload, true);
+    }
+}
+
+if (! function_exists('artisan')) {
+    function artisan(string $command, array $parameters = []): int
+    {
+        $artisan = app(\Walu\Core\Console\Artisan::class);
+        return $artisan->call($command, $parameters);
     }
 }

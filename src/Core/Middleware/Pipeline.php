@@ -28,10 +28,15 @@ final class Pipeline implements RequestHandlerInterface
             return $this->defaultHandler->handle($request);
         }
 
-        $name = $this->stack[$this->index++];
+        $entry = $this->stack[$this->index++];
+        [$name, $paramString] = array_pad(explode(':', $entry, 2), 2, '');
         $class = $this->middlewareMap[$name] ?? $name;
 
         $middleware = $this->container->make($class);
+        if ($middleware instanceof ParametricMiddlewareInterface) {
+            $params = $paramString !== '' ? array_map('trim', explode(',', $paramString)) : [];
+            $middleware->setParameters($params);
+        }
 
         return $middleware->process($request, $this);
     }

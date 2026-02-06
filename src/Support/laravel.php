@@ -19,10 +19,12 @@ use Walu\Bridge\Laravel\Support\Facades\Cache as WaluFacadeCache;
 use Walu\Bridge\Laravel\Support\Facades\Config as WaluFacadeConfig;
 use Walu\Bridge\Laravel\Support\Facades\DB as WaluFacadeDB;
 use Walu\Bridge\Laravel\Support\Facades\Facade as WaluFacade;
+use Walu\Bridge\Laravel\Support\Facades\Http as WaluFacadeHttp;
 use Walu\Bridge\Laravel\Support\Facades\Log as WaluFacadeLog;
 use Walu\Bridge\Laravel\Support\Facades\Request as WaluFacadeRequest;
 use Walu\Bridge\Laravel\Support\Facades\Response as WaluFacadeResponse;
 use Walu\Bridge\Laravel\Support\Facades\Route as WaluFacadeRoute;
+use Walu\Bridge\Laravel\Support\Facades\Session as WaluFacadeSession;
 use Walu\Bridge\Laravel\Support\Facades\View as WaluFacadeView;
 use Walu\Bridge\Laravel\Support\ServiceProvider as WaluServiceProvider;
 use Walu\Bridge\Laravel\Support\Str as WaluStr;
@@ -30,8 +32,15 @@ use Walu\Core\App as WaluApp;
 use Walu\Core\Container as WaluContainer;
 use Walu\Core\Request as WaluRequest;
 use Walu\Core\Response as WaluResponse;
+use Walu\Bridge\Spatie\LaravelData\Data as WaluSpatieData;
+use Walu\Bridge\Laravel\Validation\ValidationException as WaluValidationException;
+use Walu\Bridge\Laravel\Mail\PendingMail as WaluPendingMail;
+use Walu\Bridge\Laravel\Mail\SentMessage as WaluSentMessage;
+use Walu\Bridge\Laravel\Auth\Access\Response as WaluGateResponse;
+use Walu\Core\Exceptions\AuthorizationException as WaluAuthorizationException;
 
 $aliases = [
+    'Spatie\\LaravelData\\Data' => WaluSpatieData::class,
     'Illuminate\\Contracts\\Container\\Container' => WaluContainerContract::class,
     'Illuminate\\Contracts\\Container\\BindingResolutionException' => WaluBindingResolutionException::class,
     'Illuminate\\Contracts\\Foundation\\Application' => WaluApplicationContract::class,
@@ -46,10 +55,12 @@ $aliases = [
     'Illuminate\\Support\\Facades\\Cache' => WaluFacadeCache::class,
     'Illuminate\\Support\\Facades\\Config' => WaluFacadeConfig::class,
     'Illuminate\\Support\\Facades\\DB' => WaluFacadeDB::class,
+    'Illuminate\\Support\\Facades\\Http' => WaluFacadeHttp::class,
     'Illuminate\\Support\\Facades\\Log' => WaluFacadeLog::class,
     'Illuminate\\Support\\Facades\\Route' => WaluFacadeRoute::class,
     'Illuminate\\Support\\Facades\\Request' => WaluFacadeRequest::class,
     'Illuminate\\Support\\Facades\\Response' => WaluFacadeResponse::class,
+    'Illuminate\\Support\\Facades\\Session' => WaluFacadeSession::class,
     'Illuminate\\Support\\Facades\\View' => WaluFacadeView::class,
     'Illuminate\\Support\\Facades\\Auth' => WaluFacadeAuth::class,
     'Illuminate\\Support\\Collection' => WaluCollection::class,
@@ -60,6 +71,11 @@ $aliases = [
     'Illuminate\\Http\\Request' => WaluRequest::class,
     'Illuminate\\Http\\Response' => WaluResponse::class,
     'Illuminate\\Console\\Command' => WaluConsoleCommand::class,
+    'Illuminate\\Validation\\ValidationException' => WaluValidationException::class,
+    'Illuminate\\Mail\\PendingMail' => WaluPendingMail::class,
+    'Illuminate\\Mail\\SentMessage' => WaluSentMessage::class,
+    'Illuminate\\Auth\\Access\\Response' => WaluGateResponse::class,
+    'Illuminate\\Auth\\Access\\AuthorizationException' => WaluAuthorizationException::class,
 ];
 
 foreach ($aliases as $alias => $target) {

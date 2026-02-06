@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Walu\Core;
 
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
+use Walu\Bridge\Laravel\Validation\ValidationException;
+use Walu\Core\Validation\ValidationFactory;
 
 class Request extends SymfonyRequest
 {
+    private ?array $jsonPayload = null;
+
     public static function capture(): self
     {
         return self::createFromGlobals();
@@ -81,12 +85,51 @@ class Request extends SymfonyRequest
             return $this->request->get($key);
         }
 
+        $json = $this->json();
+        if (is_array($json) && array_key_exists($key, $json)) {
+            return $json[$key];
+        }
+
         return $this->query->get($key, $default);
     }
 
     public function all(): array
     {
-        return array_merge($this->query->all(), $this->request->all());
+        return array_merge($this->query->all(), $this->request->all(), $this->json());
+    }
+
+    public function json(?string $key = null, mixed $default = null): mixed
+    {
+        $payload = $this->jsonPayload();
+        if ($key === null) {
+            return $payload;
+        }
+
+        return $payload[$key] ?? $default;
+    }
+
+    private function jsonPayload(): array
+    {
+        if ($this->jsonPayload !== null) {
+            return $this->jsonPayload;
+        }
+
+        $contentType = (string) $this->headers->get('Content-Type', '');
+        if (! str_contains($contentType, 'application/json')) {
+            $this->jsonPayload = [];
+            return $this->jsonPayload;
+        }
+
+        $raw = $this->getContent();
+        if (! is_string($raw) || trim($raw) === '') {
+            $this->jsonPayload = [];
+            return $this->jsonPayload;
+        }
+
+        $decoded = json_decode($raw, true);
+        $this->jsonPayload = is_array($decoded) ? $decoded : [];
+
+        return $this->jsonPayload;
     }
 
     public function withPost(array $post): self
@@ -97,5 +140,27 @@ class Request extends SymfonyRequest
     public function withQuery(array $query): self
     {
         return $this->duplicate($query, null);
+    }
+
+    public function validate(array $rules, array $messages = [], array $attributes = []): array
+    {
+        /** @var ValidationFactory $factory */
+        $factory = app(ValidationFactory::class);
+        $validator = $factory->make($this->all(), $rules, $messages, $attributes);
+
+        if ($validator->fails()) {
+            if (function_exists('session')) {
+                session()->put('_old_input', $this->all());
+                session()->put('_errors', $validator->errors()->getMessages());
+            }
+            throw new ValidationException($validator);
+        }
+
+        if (function_exists('session')) {
+            session()->forget('_old_input');
+            session()->forget('_errors');
+        }
+
+        return $validator->validated();
     }
 }

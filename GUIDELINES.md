@@ -34,6 +34,17 @@ Run via `php walu`:
 - `make:migration`
 - `make:seeder`
 
+## Testing
+Install dev dependencies:
+- `php composer update --dev phpunit/phpunit`
+
+Run tests:
+- `php vendor/bin/phpunit`
+- or `php composer test`
+
+Test files live in:
+- `tests/Unit`
+
 ## Configuration
 Config files are in `config/*.php`. Environment values come from `.env`.
 
@@ -41,6 +52,10 @@ Key files:
 - `config/app.php`
 - `config/database.php`
 - `config/cache.php`
+- `config/filesystems.php`
+- `config/hash.php`
+- `config/queue.php`
+- `config/mail.php`
 - `config/services.php`
 - `config/routes.php`
 - `config/middleware.php`
@@ -69,6 +84,42 @@ SQLSTATE[42S02]: Base table or view not found
 ```
 Fix: run `php walu migrate`.
 
+## Admin Panel
+The admin panel is a Vue 3 + Pinia + TypeScript SPA mounted at:
+- `/admin`
+
+Admin API endpoints live under:
+- `/admin/api/*`
+
+Permissions are enforced via middleware:
+- `permission:admin.access` (base)
+- granular permissions such as `permission:admin.users.view`
+
+Seed default roles/permissions:
+- `php walu db:seed`
+
+## Front‑end (Admin)
+Admin assets are compiled by Vite:
+- Entry: `resources/ts/admin/main.ts`
+- Tailwind CSS: `resources/css/admin.css`
+
+Run:
+- `yarn dev`
+
+## HTTP Client
+The framework wraps Symfony HttpClient with a Laravel‑style API.
+
+Examples:
+```php
+http()->acceptJson()->get('https://example.com')->json();
+http()->withToken('token')->post('https://example.com', ['name' => 'Walu']);
+```
+
+Facade:
+```php
+Http::asJson()->post('https://example.com', ['name' => 'Walu']);
+```
+
 ## Sessions
 Session storage is configured in `config/session.php`.
 
@@ -83,6 +134,24 @@ If you use the `database` driver, run migrations to create the `sessions` table:
 ```
 php walu migrate
 ```
+
+## Laravel Compatibility Layer
+Walu exposes Laravel‑style facades and helpers backed by Symfony components or lightweight adapters.
+
+Available facades (via `config/app.php`):
+- `Event`, `Gate`, `Hash`, `Crypt`, `Storage`, `File`, `Queue`, `Bus`, `Mail`, `Notification`, `Validator`, `URL`, `Artisan`, `Lang`, `Cookie`
+
+Selected helpers:
+- `event()`, `dispatch()`, `validator()`, `bcrypt()`, `encrypt()`, `decrypt()`
+- `url()`, `route()`, `asset()`
+- `old()`, `errors()`, `csrf_token()`, `csrf_field()`, `method_field()`
+
+Storage defaults:
+- Local disk: `storage/app`
+- Public disk: `storage/app/public`
+
+Translations:
+- `resources/lang/{locale}/messages.php`
 
 ## Front‑end (Vite)
 - Entry: `resources/js/app.ts`, `resources/css/app.scss`

@@ -11,6 +11,8 @@ final class View
 {
     private array $shared = [];
     private array $composers = [];
+    /** @var array<string, string> */
+    private array $namespaces = [];
 
     public function __construct(
         private PhpViewer $phpViewer,
@@ -38,6 +40,18 @@ final class View
         }
 
         $this->shared[$key] = $value;
+    }
+
+    public function addNamespace(string $namespace, string $path): void
+    {
+        $this->namespaces[$namespace] = rtrim($path, '/');
+        $this->phpViewer->addNamespace($namespace, $path);
+        $this->templateViewer->addNamespace($namespace, $path);
+    }
+
+    public function replaceNamespace(string $namespace, string $path): void
+    {
+        $this->addNamespace($namespace, $path);
     }
 
     public function composer(string $pattern, callable $callback): void

@@ -233,7 +233,10 @@ final class App implements ArrayAccess, LaravelApplication
 
             $pipeline = new Pipeline($this->container, $handler, $aliases);
 
-            return $pipeline->with($stack)->handle($request);
+            $response = $pipeline->with($stack)->handle($request);
+            $this->attachQueuedCookies($response);
+
+            return $response;
         } catch (Throwable $e) {
             return $this->exceptionHandler->handle($e);
         }
@@ -249,6 +252,19 @@ final class App implements ArrayAccess, LaravelApplication
             $auth = $this->container->make(\Walu\Core\Auth\AuthManager::class);
             $this->view()->share('auth_user', $auth->user());
         } catch (\Throwable) {
+        }
+    }
+
+    private function attachQueuedCookies(Response $response): void
+    {
+        try {
+            $jar = $this->container->make(\Walu\Core\Cookie\CookieJar::class);
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($jar->getQueuedCookies() as $cookie) {
+            $response->headers->setCookie($cookie);
         }
     }
 }

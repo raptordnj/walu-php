@@ -6,8 +6,16 @@ namespace Walu\Core\View;
 
 final class PhpViewer implements ViewerInterface
 {
+    /** @var array<string, string> */
+    private array $namespaces = [];
+
     public function __construct(private string $basePath)
     {
+    }
+
+    public function addNamespace(string $namespace, string $path): void
+    {
+        $this->namespaces[$namespace] = rtrim($path, '/');
     }
 
     public function render(string $template, array $data = []): string
@@ -26,11 +34,19 @@ final class PhpViewer implements ViewerInterface
 
     private function resolvePath(string $template): string
     {
+        $basePath = $this->basePath;
+        if (str_contains($template, '::')) {
+            [$namespace, $template] = explode('::', $template, 2);
+            if (isset($this->namespaces[$namespace])) {
+                $basePath = $this->namespaces[$namespace];
+            }
+        }
+
         $template = ltrim($template, '/');
         if (! str_ends_with($template, '.php')) {
             $template .= '.php';
         }
 
-        return rtrim($this->basePath, '/') . '/' . $template;
+        return rtrim($basePath, '/') . '/' . $template;
     }
 }

@@ -2,9 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import vue from '@vitejs/plugin-vue';
 import path from 'node:path';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react(), vue()],
+  plugins: [tailwindcss(), react(), vue()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'resources/ts'),
@@ -22,6 +23,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         app: path.resolve(__dirname, 'resources/ts/main.ts'),
+        admin: path.resolve(__dirname, 'resources/ts/admin/main.ts'),
       },
     },
   },

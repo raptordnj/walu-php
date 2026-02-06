@@ -86,8 +86,25 @@ $aliasMap = [
     'router' => Router::class,
     'view' => \Walu\Core\View::class,
     'auth' => \Walu\Core\Auth\AuthManager::class,
+    'sentinel' => \Walu\Core\Auth\Sentinel::class,
+    'http' => \Walu\Core\Http\HttpClient::class,
     'request' => Request::class,
     'session' => \Walu\Core\Session\SessionManager::class,
+    'events' => \Walu\Core\Events\EventDispatcher::class,
+    'filesystem' => \Walu\Core\Filesystem\FilesystemManager::class,
+    'files' => \Walu\Core\Filesystem\FileManager::class,
+    'hash' => \Walu\Core\Hash\Hasher::class,
+    'encrypter' => \Walu\Core\Crypt\Encrypter::class,
+    'validator' => \Walu\Core\Validation\ValidationFactory::class,
+    'queue' => \Walu\Core\Queue\QueueManager::class,
+    'bus' => \Walu\Core\Bus\Dispatcher::class,
+    'mail' => \Walu\Core\Mail\MailManager::class,
+    'notifications' => \Walu\Core\Notifications\NotificationManager::class,
+    'url' => \Walu\Core\Url\UrlGenerator::class,
+    'gate' => \Walu\Core\Auth\Gate::class,
+    'translator' => \Walu\Core\Translation\Translator::class,
+    'artisan' => \Walu\Core\Console\Artisan::class,
+    'cookie' => \Walu\Core\Cookie\CookieJar::class,
 ];
 
 foreach ($aliasMap as $alias => $service) {
@@ -106,6 +123,9 @@ if (class_exists(\Illuminate\Database\Capsule\Manager::class)) {
     });
     $container->singleton(\Illuminate\Database\Connection::class, function () use ($container) {
         return $container->make(\Walu\Core\Database::class)->connection();
+    });
+    $container->singleton('db.schema', function () use ($container) {
+        return $container->make(\Illuminate\Database\DatabaseManager::class)->connection()->getSchemaBuilder();
     });
 
     $container->make(\Illuminate\Database\Capsule\Manager::class);

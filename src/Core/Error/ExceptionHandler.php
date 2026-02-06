@@ -7,6 +7,7 @@ namespace Walu\Core\Error;
 use Throwable;
 use Walu\Core\Config;
 use Walu\Core\Exceptions\HttpException;
+use Walu\Bridge\Laravel\Validation\ValidationException;
 use Walu\Core\Logger;
 use Walu\Core\Response;
 use Walu\Core\View;
@@ -24,7 +25,7 @@ final class ExceptionHandler
     public function handle(Throwable $e): Response
     {
         $debug = (bool) $this->config->get('app.debug', false);
-        $status = $e instanceof HttpException ? $e->getCode() : 500;
+        $status = $e instanceof HttpException ? $e->getCode() : ($e instanceof ValidationException ? $e->status : 500);
         $status = $status >= 400 ? $status : 500;
         $traceId = bin2hex(random_bytes(8));
 
@@ -42,7 +43,11 @@ final class ExceptionHandler
             return Response::html($body, $status);
         }
 
-        $view = $status === 404 ? 'errors/404' : 'errors/500';
+        $view = match ($status) {
+            401, 403 => 'errors/403',
+            404 => 'errors/404',
+            default => 'errors/500',
+        };
         $body = $this->view->render($view, [
             'message' => $e->getMessage(),
             'status' => $status,

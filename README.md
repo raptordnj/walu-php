@@ -1,38 +1,70 @@
-# Walu PHP Framework
+# Walu Framework
 
-A minimal MVC framework inspired by Laravel naming conventions, with routing, DI, middleware, templates, and CRUD.
-Uses Symfony components for Console, HttpFoundation, Routing, DependencyInjection, Dotenv, Cache, and VarDumper.
+**Laravel‑style DX. Symfony‑grade foundation. Built for speed.**
 
-## Quick start
+Walu is a modern PHP framework that feels like Laravel but stays lean and fast. It ships with an MVC core, a Blade‑style template engine, a powerful router, middleware pipeline, Symfony components under the hood, Eloquent + query builder, and a Vue 3 admin panel with granular permissions.
 
-1. Install dependencies (PHP 8.4+): `php composer install` (local composer).
-2. Copy `.env.example` to `.env` and set database credentials.
-3. Point your web server document root to `public/`.
-3. Create a `posts` table:
+**Why Walu**
+- Laravel‑like syntax and naming, zero ceremony.
+- Symfony components for reliability and performance.
+- Eloquent ORM + query builder out of the box.
+- First‑class routing, middleware, DI, and service container.
+- Blade‑style templates with inheritance, sections, stacks, and includes.
+- Cache, sessions, Redis, memcache/memcached, HTTP client, console tools.
+- Admin panel SPA (Vue 3 + Pinia + TypeScript + Tailwind).
 
-```sql
-CREATE TABLE posts (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  title VARCHAR(255) NOT NULL,
-  body TEXT NOT NULL
-);
+**Core Features**
+- MVC + front controller + clean URLs.
+- Routing with parameters, regex, and HTTP method matching.
+- Middleware pipeline with aliases and route parameters.
+- Dependency injection + autowiring.
+- Eloquent ORM + query builder.
+- Migrations + seeders + Faker helpers.
+- Session drivers: file, database, redis, memcache/memcached.
+- Cache drivers: file, redis, memcache/memcached.
+- HTTP client wrapper on Symfony HttpClient.
+- Blade‑style template engine.
+- Laravel‑style helpers and facades.
+- Admin RBAC with roles and granular permissions.
+
+**Tech Stack**
+- PHP 8.4+
+- Symfony: Console, HttpFoundation, Routing, DependencyInjection, Dotenv, Cache, VarDumper, HttpClient
+- Illuminate: Database (Eloquent + query builder)
+- Spatie: Data (DTOs)
+- Vite + Vue 3 + Pinia + TypeScript + Tailwind
+
+## Quick Start
+
+1. Install PHP dependencies:
+   - `php composer install`
+2. Create `.env`:
+   - Copy `.env.example` to `.env` and set DB credentials.
+3. Run migrations:
+   - `php walu migrate`
+4. Start the app:
+   - Point web server document root to `public/`.
+5. Start frontend dev server (optional):
+   - `yarn`
+   - `yarn dev`
+
+## Routing
+
+Define routes in `config/routes.php`:
+
+```php
+$router->get('/', [HomeController::class, 'index']);
+$router->get('/posts/{id:\\d+}', [PostController::class, 'show']);
+$router->post('/posts', [PostController::class, 'store']);
 ```
-
-## Database drivers
-
-Set `DB_DRIVER` to `mysql`, `sqlite`, or `pgsql` (postgres). Update `DB_PORT`, `DB_USERNAME`, and `DB_PASSWORD` accordingly.
 
 ## Eloquent + Query Builder
 
-Eloquent is enabled via `illuminate/database`. You can use the query builder:
-
-```
+```php
 $users = db()->table('users')->where('email', 'like', '%@example.com')->get();
 ```
 
-Or extend `Walu\Core\EloquentModel` in your models:
-
-```
+```php
 use Walu\Core\EloquentModel;
 
 final class Post extends EloquentModel
@@ -43,78 +75,76 @@ final class Post extends EloquentModel
 }
 ```
 
-## Cache drivers
+## Views (Blade‑style)
 
-Set `CACHE_DRIVER` to `file`, `redis`, `memcached`, or `memcache`. Configure host/ports in `.env`.
+Templates live in `src/App/Views` with `.tpl` or `.blade.php`.
 
-Example:
-
-```
-cache()->put('greeting', 'hello', 60);
-$value = cache('greeting');
+```php
+view()->share('appName', 'Walu');
 ```
 
-## Routes
-
-Routes are defined in `config/routes.php` using `$router->get`, `$router->post`, etc.
+Supported directives:
+`@extends`, `@section`, `@yield`, `@show`, `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`,
+`@if`, `@elseif`, `@else`, `@endif`, `@foreach`, `@forelse`, `@empty`, `@endforelse`, `@for`, `@while`,
+`@switch`, `@case`, `@default`, `@endswitch`, `@push`, `@stack`, `@php`, `@csrf`, `@method`.
 
 ## Auth + API Tokens
 
-Run migrations to create the `users` and `personal_access_tokens` tables:
+Run migrations once:
 
 ```
 php walu migrate
 ```
 
 Web auth routes:
-
 - `GET /login`, `POST /login`
 - `GET /register`, `POST /register`
 - `POST /logout`
 
-API token routes:
-
+API tokens:
 - `POST /api/login` (returns bearer token)
 - `GET /api/me` (requires token)
-- `POST /api/logout` (requires token)
+- `POST /api/logout`
 
-Attach the bearer token:
+Attach bearer token:
 
 ```
 Authorization: Bearer <token>
 ```
 
-## Frontend (Vite + React + Vue3 + TS + SCSS)
+## Admin Panel (Vue 3 + TS + Tailwind)
 
-Install frontend deps:
+- UI: `/admin`
+- API: `/admin/api/*`
+- Permissions enforced via middleware:
+  - `permission:admin.access`
+  - granular permissions like `permission:admin.users.view`
 
-```
-yarn install
-# or
-npm install
-```
-
-Run dev server:
+Seed roles/permissions:
 
 ```
-yarn dev
-# or
-npm run dev
+php walu db:seed
 ```
 
-Build assets:
+## Cache
 
-```
-yarn build
-# or
-npm run build
+```php
+cache()->put('greeting', 'hello', 60);
+$value = cache('greeting');
 ```
 
-The layout automatically loads Vite assets via the `vite()` helper.
+Drivers: `file`, `redis`, `memcached`, `memcache`.
+
+## HTTP Client
+
+```php
+http()->acceptJson()->get('https://example.com')->json();
+Http::asJson()->post('https://example.com', ['name' => 'Walu']);
+```
 
 ## Console
 
-Run commands with:
+Run via `php walu`:
 
 ```
 php walu list
@@ -131,45 +161,29 @@ php walu route:list
 php walu cache:clear --store=redis
 ```
 
-## Laravel compatibility
+## Testing
 
-Walu ships a lightweight Illuminate compatibility layer (container contracts, facades, service providers).
-Register package providers in `config/app.php` under `providers` and add facade aliases under `aliases`.
-
-## Views
-
-Templates live in `src/App/Views` with `.tpl` or `.blade.php` files. Supported directives:
-`@extends`, `@section`, `@yield`, `@show`, `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`,
-`@if`, `@elseif`, `@else`, `@endif`, `@foreach`, `@forelse`, `@empty`, `@endforelse`, `@for`, `@while`,
-`@switch`, `@case`, `@default`, `@endswitch`, `@push`, `@stack`, `@php`, plus `{{ }}` and `{!! !!}`.
-
-Share global data:
+Install dev deps:
 
 ```
-view()->share('appName', 'Walu');
+php composer update --dev phpunit/phpunit
 ```
 
-View composers:
+Run tests:
 
 ```
-view()->composer('posts.*', function ($template, $data) {
-    return ['sidebar' => 'Post menu'];
-});
+php vendor/bin/phpunit
 ```
 
-## Faker
+## Laravel Compatibility Layer
 
-Use the built-in faker helper:
+Walu ships with a lightweight Illuminate compatibility layer (facades, contracts, service providers) to ease package reuse.
+Register package providers in `config/app.php` under `providers` and add aliases under `aliases`.
 
-```
-$faker = faker();
-$name = $faker->name();
-$email = $faker->email();
-$sentence = $faker->sentence(6);
-```
+## Documentation
 
-For full Laravel‑style data sets, install `fakerphp/faker` (optional). The helper will auto‑use it if present.
+See `GUIDELINES.md` for detailed usage and architecture notes.
 
-## Middleware
+## License
 
-Aliases and global middleware are defined in `config/middleware.php`.
+MIT

@@ -5,6 +5,10 @@
 /storage/cache/*
 /storage/logs/*
 /storage/sessions/*
+/storage/app/*
+/.phpunit.cache/
 !/storage/cache/.gitkeep
 !/storage/logs/.gitkeep
 !/storage/sessions/.gitkeep
+!/storage/app/.gitkeep
+!/storage/app/public/.gitkeep

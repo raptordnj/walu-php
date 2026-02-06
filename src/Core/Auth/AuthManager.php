@@ -51,6 +51,11 @@ final class AuthManager
         return $this->user() !== null;
     }
 
+    public function guard(?string $name = null): self
+    {
+        return $this;
+    }
+
     public function guest(): bool
     {
         return ! $this->check();
@@ -89,6 +94,11 @@ final class AuthManager
         $_SESSION[$this->sessionKey()] = $id;
         $this->cachedUser = null;
         $this->userLoaded = false;
+    }
+
+    public function loginUsingId(int|string $id): void
+    {
+        $this->loginId($id);
     }
 
     public function logout(): void

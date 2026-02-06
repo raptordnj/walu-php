@@ -45,6 +45,11 @@ final class CacheManager implements CacheFactory, CacheRepository
         return $instance;
     }
 
+    public function driver(?string $name = null): CacheStoreInterface
+    {
+        return $this->store($name);
+    }
+
     public function get(string $key, mixed $default = null): mixed
     {
         return $this->store()->get($key, $default);
@@ -65,6 +70,11 @@ final class CacheManager implements CacheFactory, CacheRepository
         return $this->store()->remember($key, $ttl, $callback);
     }
 
+    public function rememberForever(string $key, callable $callback): mixed
+    {
+        return $this->store()->remember($key, 0, $callback);
+    }
+
     public function has(string $key): bool
     {
         return $this->store()->has($key);
@@ -75,6 +85,13 @@ final class CacheManager implements CacheFactory, CacheRepository
         return $this->store()->delete($key);
     }
 
+    public function pull(string $key, mixed $default = null): mixed
+    {
+        $value = $this->get($key, $default);
+        $this->delete($key);
+        return $value;
+    }
+
     public function forget(string $key): bool
     {
         return $this->delete($key);
@@ -83,6 +100,11 @@ final class CacheManager implements CacheFactory, CacheRepository
     public function clear(): bool
     {
         return $this->store()->clear();
+    }
+
+    public function tags(array|string $names): self
+    {
+        return $this;
     }
 
     public function increment(string $key, int $value = 1): int
